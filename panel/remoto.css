@@ -1,0 +1,11 @@
+/* Solo lo propio del panel web: la pantalla de emparejar. El resto es panel.css, el mismo del portátil. */
+.emparejar-tarjeta { max-width: 520px; margin: 40px auto; }
+.emparejar { display: grid; gap: 12px; }
+.emparejar label { display: grid; gap: 4px; font-size: 13px; color: var(--tinta-2); }
+.emparejar input { font: inherit; padding: 8px 10px; border: 1px solid var(--linea); border-radius: 9px;
+  background: var(--superficie-2); color: var(--tinta); }
+.emparejar details { font-size: 13px; color: var(--tinta-2); }
+.emparejar details label { margin-top: 8px; }
+.emparejar button { justify-self: start; cursor: pointer; }
+.emparejar button[disabled] { opacity: .6; cursor: wait; }
+#olvidar { margin-top: 6px; }

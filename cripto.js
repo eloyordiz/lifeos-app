@@ -32,12 +32,15 @@ export async function cifrar(clave, id, datos) {
 
 export async function descifrar(clave, id, sobre) {
   if (!sobre || sobre.v !== 1) throw new Error("Sobre con un formato desconocido.");
+  let claro;
   try {
-    const claro = await sutil.decrypt({ name: "AES-GCM", iv: deBase64(sobre.iv), additionalData: cod.encode(id) }, clave, deBase64(sobre.ct));
-    return JSON.parse(dec.decode(claro));
+    claro = await sutil.decrypt({ name: "AES-GCM", iv: deBase64(sobre.iv), additionalData: cod.encode(id) }, clave, deBase64(sobre.ct));
   } catch (e) {
     throw new Error("No se puede descifrar: ¿la clave es la del portátil?");
   }
+  // El panel llega comprimido (gzip) antes de cifrar: {z: "gzip"}.
+  if (sobre.z === "gzip") claro = await new Response(new Blob([claro]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+  return JSON.parse(dec.decode(claro));
 }
 
 // Texto (UTF-8) ↔ base64, para el campo `content` de la API de GitHub.

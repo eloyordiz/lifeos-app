@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<title>LifeOS · Panel</title>
+<link rel="icon" href="../icono.svg">
+<link rel="stylesheet" href="panel.css">
+<link rel="stylesheet" href="remoto.css">
+</head>
+<body>
+<aside class="lateral">
+  <div class="marca"><div class="marca-logo">LO</div><div><b>LifeOS</b><small>Panel de consulta</small></div></div>
+  <nav class="nav" id="nav" aria-label="Módulos"></nav>
+  <div class="lateral-pie">
+    <button class="boton-tema" id="tema" type="button">Tema: automático</button>
+    <span>Solo lectura · datos cifrados del portátil</span>
+    <span id="actualizado"></span>
+    <button class="boton-tema" id="olvidar" type="button" hidden>Desemparejar este navegador</button>
+  </div>
+</aside>
+<main id="principal"><div class="cargando">Cargando…</div></main>
+<script type="module" src="remoto.js"></script>
+</body>
+</html>
