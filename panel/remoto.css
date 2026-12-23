@@ -9,3 +9,4 @@
 .emparejar button { justify-self: start; cursor: pointer; }
 .emparejar button[disabled] { opacity: .6; cursor: wait; }
 #olvidar { margin-top: 6px; }
+.repaso-panel { max-width: 560px; justify-self: center; width: 100%; }

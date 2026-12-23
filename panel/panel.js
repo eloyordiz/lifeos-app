@@ -866,7 +866,9 @@ function render_idiomas(d) {
           DIAS.map(r => r[0] === hoyDia ? [r[0], `${r[1]} (hoy)`] : r))] : null);
     return [plan, ficha, semanas, vocab, sesiones];
   });
-  return [cabecera("Idiomas", "Práctica diaria en el cuadrante y vocabulario con repaso espaciado (RF-34, RF-35). Sin rachas: constancia semanal."),
+  // En el panel web (otros ordenadores) se puede repasar el vocabulario: las respuestas van al buzón como en la app.
+  return [cabecera("Idiomas", "Práctica diaria en el cuadrante y vocabulario con repaso espaciado (RF-34, RF-35). Sin rachas: constancia semanal.",
+    window.LIFEOS_REPASO ? h("a", { class: "boton-descarga", href: "#repasar" }, "Repasar vocabulario") : null),
     selector, h("div", { class: "rejilla" }, cifras, ...tarjetas)];
 }
 
@@ -1329,6 +1331,18 @@ MODULOS.forEach((m, i) => {
 
 async function cargar() {
   const id = (location.hash.slice(1) || "resumen").split("?")[0];
+  if (id === "repasar" && window.LIFEOS_REPASO) { // solo en el panel web: la pantalla de repaso conserva su sesión
+    for (const a of nav.querySelectorAll("a")) if (a.dataset.id === "idiomas") a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    document.title = "LifeOS · Repasar vocabulario";
+    try {
+      const nodo = await window.LIFEOS_REPASO.nodo();
+      principal.replaceChildren(cabecera("Repasar vocabulario", "Las respuestas se envían cifradas al portátil, que mueve las cajas.",
+        h("a", { class: "boton-descarga", href: "#idiomas" }, "← Idiomas")), h("div", { class: "rejilla" }, h("section", { class: "tarjeta c12 repaso-panel" }, nodo)));
+    } catch (e) {
+      principal.replaceChildren(cabecera("Repasar vocabulario"), tarjeta("c12", "No se ha podido cargar", null, h("p", { class: "error" }, String(e.message || e))));
+    }
+    return;
+  }
   const modulo = MODULOS.find(m => m.id === id) || MODULOS[0];
   for (const a of nav.querySelectorAll("a")) {
     if (a.dataset.id === modulo.id) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");

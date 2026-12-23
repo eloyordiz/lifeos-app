@@ -70,10 +70,10 @@ button { font: inherit; cursor: pointer; border: 0; border-radius: 12px; min-hei
 .rejilla-botones button span { display: block; font-size: 13px; font-weight: 400; color: var(--tinta-2); }
 .volver { background: none; color: var(--acento); padding: 0; min-height: 36px; font-weight: 600; }
 nav.pestanas {
-  position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 5; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
   background: var(--superficie); border-top: 1px solid var(--linea); padding-bottom: env(safe-area-inset-bottom);
 }
-nav.pestanas button { background: none; color: var(--tinta-2); border-radius: 0; min-height: 64px; font-size: 13px; display: grid; justify-items: center; gap: 2px; padding: 8px 0; position: relative; }
+nav.pestanas button { background: none; color: var(--tinta-2); border-radius: 0; min-height: 64px; font-size: 12px; display: grid; justify-items: center; gap: 2px; padding: 8px 0; position: relative; }
 nav.pestanas button svg { width: 24px; height: 24px; }
 nav.pestanas button[aria-current="page"] { color: var(--acento); font-weight: 600; }
 .insignia { position: absolute; top: 6px; left: 55%; background: var(--acento); color: #fff; border-radius: 99px; font-size: 11px; padding: 0 6px; }

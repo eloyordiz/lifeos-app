@@ -1,0 +1,33 @@
+/* Repaso de vocabulario (repaso_ui.js): común a la app móvil y al panel web, con las variables de cada una. */
+.repaso { display: grid; gap: 12px; }
+.repaso h2 { margin: 0; font-size: 18px; }
+.repaso-sub { margin: 0; color: var(--tinta-2); font-size: 14px; }
+.repaso-centro { text-align: center; padding: 12px 0; }
+.repaso-etiqueta { font-size: 13px; color: var(--tinta-2); margin-top: 4px; }
+.repaso-segmentos { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; }
+.repaso-segmentos button, .repaso-boton, .repaso-opciones button {
+  font: inherit; cursor: pointer; border-radius: 12px; min-height: 46px; padding: 10px 14px;
+  border: 1px solid var(--linea); background: var(--superficie-2); color: var(--tinta);
+}
+.repaso-segmentos button[aria-pressed="true"] { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+.repaso-boton.primario { background: var(--acento); border-color: var(--acento); color: #fff; font-weight: 600; }
+.repaso-boton.enlace { background: none; border: 0; color: var(--tinta-2); text-decoration: underline; min-height: 0; justify-self: center; }
+.repaso-par { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.repaso-progreso { display: flex; justify-content: space-between; font-size: 13px; color: var(--tinta-2); }
+.repaso-palabra { font-size: 30px; font-weight: 700; text-align: center; padding: 22px 8px; border-radius: 14px;
+  background: var(--superficie-2); overflow-wrap: anywhere; }
+.repaso-form { display: grid; gap: 10px; }
+.repaso-campo { font: inherit; font-size: 20px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--linea);
+  background: var(--superficie); color: var(--tinta); width: 100%; box-sizing: border-box; }
+.repaso-veredicto { border-radius: 12px; padding: 12px 14px; display: grid; gap: 4px; border: 1px solid var(--linea); }
+.repaso-veredicto.bien { border-color: var(--bien, #0a8a1f); }
+.repaso-veredicto.mal { border-color: var(--critico, #c62f30); }
+.repaso-veredicto.bien > b { color: var(--bien, #0a8a1f); }
+.repaso-veredicto.mal > b { color: var(--critico, #c62f30); }
+.repaso-nota { font-size: 14px; color: var(--tinta-2); }
+.repaso-opciones { display: grid; gap: 8px; }
+.repaso-opciones button { text-align: left; font-size: 17px; }
+.repaso-opciones button:disabled { cursor: default; opacity: 0.75; }
+.repaso-opciones button.bien { border: 2px solid var(--bien, #0a8a1f); opacity: 1; font-weight: 600; }
+.repaso-opciones button.mal { border: 2px solid var(--critico, #c62f30); opacity: 1; }
+.repaso-fallos { margin: 0; padding-left: 20px; display: grid; gap: 4px; }

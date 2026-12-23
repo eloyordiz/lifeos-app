@@ -2,14 +2,16 @@
 // buzón (repositorio privado de GitHub) y el portátil las aplica con sus reglas. Sin Claude por medio.
 import { importarClave, cifrar, descifrar, textoABase64 } from "./cripto.js";
 import * as almacen from "./almacen.js";
+import { crearRepaso } from "./repaso_ui.js";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const REPO_POR_DEFECTO = "eloyordiz/lifeos-buzon";
 const API_POR_DEFECTO = "https://api.github.com";
 const DIAS_HISTORIAL = 7;
 
 const estado = { ajustes: null, clave: null, foto: null, cola: [], pestana: "hoy", formulario: null, red: "", sincronizando: false,
-  borrador: null }; // borrador del check-in: sobrevive a los repintados
+  borrador: null, // borrador del check-in: sobrevive a los repintados
+  repaso: null }; // pantalla de repaso de vocabulario: se crea una vez y conserva la sesión entre repintados
 
 // --- utilidades --------------------------------------------------------------------------------
 
@@ -116,8 +118,8 @@ async function sincronizar(manual = false) {
   } finally {
     estado.sincronizando = false;
     estado.cola = await almacen.cola();
-    // Nunca repintar un formulario a medias: solo la cabecera.
-    if (estado.pestana === "anadir" && estado.formulario) pintarCabecera();
+    // Nunca repintar un formulario a medias ni un repaso en curso: solo la cabecera.
+    if ((estado.pestana === "anadir" && estado.formulario) || (estado.pestana === "repasar" && estado.repaso?.enCurso())) pintarCabecera();
     else pintar();
   }
 }
@@ -153,6 +155,22 @@ function pendientesDeAplicar(tipo) {
 }
 
 // --- pantallas -------------------------------------------------------------------------------------
+
+function pantallaRepasar() {
+  if (!estado.repaso) {
+    estado.repaso = crearRepaso({
+      fuente: () => ({
+        tarjetas: estado.foto?.vocabulario || [], idiomas: estado.foto?.idiomas || [], hoy: hoyISO(),
+        // lo respondido que el portátil aún no ha aplicado no vuelve a salir
+        hechas: new Set(pendientesDeAplicar("idioma_repaso").flatMap((e) => e.datos.respuestas.map((r) => `${r.tarjeta_id}:${r.sentido}`))),
+      }),
+      enviar: (lote) => nuevaEntrada("idioma_repaso", { fecha: hoyISO(), respuestas: lote },
+        `${lote.length} repasos de vocabulario (${lote.filter((r) => r.acierto).length} bien)`),
+    });
+  } else estado.repaso.refrescar();
+  if (!estado.foto?.vocabulario) return [tarjeta("Repasar vocabulario", "Aún no hay tarjetas: sincroniza con el portátil (necesita la versión nueva de LifeOS).")];
+  return [h("section", { class: "tarjeta" }, estado.repaso.nodo)];
+}
 
 function tarjeta(titulo, sub, ...contenido) {
   return h("section", { class: "tarjeta" }, titulo ? h("h2", {}, titulo) : null, sub ? h("p", { class: "sub" }, sub) : null, ...contenido);
@@ -477,6 +495,7 @@ const ICONOS = {
   hoy: "M4 5h16v15H4zM4 9h16M9 3v4M15 3v4",
   anadir: "M12 5v14M5 12h14",
   actividad: "M4 12h4l3-7 4 14 3-7h2",
+  repasar: "M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h6M8 11h6",
   ajustes: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z",
 };
 
@@ -501,12 +520,12 @@ function pintarCabecera() {
 function pintar() {
   const raiz = document.getElementById("app");
   const emparejado = estado.ajustes && estado.clave;
-  const titulo = !emparejado ? "LifeOS" : { hoy: estado.foto ? fechaLarga(hoyISO()) : "Hoy", anadir: "Añadir", actividad: "Actividad", ajustes: "Ajustes" }[estado.pestana];
+  const titulo = !emparejado ? "LifeOS" : { hoy: estado.foto ? fechaLarga(hoyISO()) : "Hoy", anadir: "Añadir", repasar: "Repasar", actividad: "Actividad", ajustes: "Ajustes" }[estado.pestana];
   const cabecera = h("header", { class: "barra" }, h("div", { class: "logo", "aria-hidden": "true" }, "LO"), h("h1", {}, titulo), h("div", { class: "estado", "aria-live": "polite" }));
-  const contenido = !emparejado ? pantallaEmparejar() : { hoy: pantallaHoy, anadir: pantallaAnadir, actividad: pantallaActividad, ajustes: pantallaAjustes }[estado.pestana]();
+  const contenido = !emparejado ? pantallaEmparejar() : { hoy: pantallaHoy, anadir: pantallaAnadir, repasar: pantallaRepasar, actividad: pantallaActividad, ajustes: pantallaAjustes }[estado.pestana]();
   const res = resultados();
   const sinRespuesta = estado.cola.filter((e) => !res[e.id]).length;
-  const nav = emparejado ? h("nav", { class: "pestanas" }, [["hoy", "Hoy"], ["anadir", "Añadir"], ["actividad", "Actividad"], ["ajustes", "Ajustes"]].map(([id, nombre]) =>
+  const nav = emparejado ? h("nav", { class: "pestanas" }, [["hoy", "Hoy"], ["anadir", "Añadir"], ["repasar", "Repasar"], ["actividad", "Actividad"], ["ajustes", "Ajustes"]].map(([id, nombre]) =>
     h("button", { type: "button", "aria-current": estado.pestana === id ? "page" : null, onclick: () => { estado.pestana = id; estado.formulario = null; pintar(); window.scrollTo(0, 0); } },
       icono(ICONOS[id]), nombre, id === "actividad" && sinRespuesta ? h("span", { class: "insignia" }, sinRespuesta) : null))) : null;
   raiz.replaceChildren(cabecera, h("main", {}, contenido.filter(Boolean)), nav || "");
