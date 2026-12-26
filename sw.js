@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión (sus archivos en caché). Nunca guarda llamadas a GitHub.
-const VERSION = "lifeos-movil-1.1.0";
+const VERSION = "lifeos-movil-1.2.0";
 const ARCHIVOS = ["./", "index.html", "app.js", "cripto.js", "almacen.js", "vocabulario.js", "repaso_ui.js", "app.css", "repaso.css", "manifest.webmanifest", "icono.svg", "icono-192.png", "icono-512.png"];
 
 self.addEventListener("install", (e) => {

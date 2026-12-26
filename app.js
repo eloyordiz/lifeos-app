@@ -4,7 +4,7 @@ import { importarClave, cifrar, descifrar, textoABase64 } from "./cripto.js";
 import * as almacen from "./almacen.js";
 import { crearRepaso } from "./repaso_ui.js";
 
-const VERSION = "1.1.0";
+const VERSION = "1.2.0";
 const REPO_POR_DEFECTO = "eloyordiz/lifeos-buzon";
 const API_POR_DEFECTO = "https://api.github.com";
 const DIAS_HISTORIAL = 7;
@@ -181,7 +181,7 @@ function pantallaHoy() {
   if (!f) return [tarjeta("Esperando al portátil", "Aún no hay datos. Cuando el portátil sincronice (cada 2 minutos si está encendido) aparecerá aquí el día.")];
   const salida = [];
   if (f.fecha !== hoyISO()) salida.push(h("div", { class: "aviso-caja" }, `Los datos son del ${fechaLarga(f.fecha)}: el portátil no ha sincronizado hoy. Lo que registres se aplicará cuando lo haga.`));
-  salida.push(tarjetaCheckin(f), tarjetaPlan(f), tarjetaHabitos(f));
+  salida.push(tarjetaCheckin(f), tarjetaPlan(f), tarjetaHabitos(f), tarjetaCasa(f));
   return salida;
 }
 
@@ -255,6 +255,34 @@ function tarjetaHabitos(f) {
   return tarjeta("Hábitos", "Lo de hoy.", filas);
 }
 
+// --- Casa: aires y termo (último estado de las lecturas cada 30 min) ---------------------------------
+
+const grados = (v) => v === null || v === undefined ? "—" : `${String(v).replace(".", ",")} °C`;
+
+function tarjetaCasa(f) {
+  const ap = f.aparatos;
+  if (!ap || (!ap.aires.length && !ap.termo)) return null;
+  const ir = (formulario) => { estado.pestana = "anadir"; estado.formulario = formulario; pintar(); window.scrollTo(0, 0); };
+  const filas = ap.aires.map((a) => {
+    const e = a.estado;
+    return h("div", { class: "fila" },
+      h("div", { class: "cuerpo" }, h("div", { class: "titulo" }, a.nombre),
+        h("div", { class: "detalle" }, e ? `Dentro ${grados(e.interior)} · fuera ${grados(e.exterior)}` : "Sin lectura")),
+      e?.encendido ? h("span", { class: "chip bien" }, `${e.modo} ${grados(e.temperatura)}`) : h("span", { class: "chip" }, e ? "apagado" : "?"));
+  });
+  const t = ap.termo;
+  if (t) {
+    filas.push(h("div", { class: "fila" },
+      h("div", { class: "cuerpo" }, h("div", { class: "titulo" }, "Termo"),
+        h("div", { class: "detalle" }, t.conectado ? `Agua a ${grados(t.temperatura)} · quedan ${t.litros ?? "?"} L` : `Sin conexión desde el ${t.ultimo_dato ? fechaLarga(t.ultimo_dato.slice(0, 10)) : "?"}`)),
+      !t.conectado ? h("span", { class: "chip critico" }, "sin conexión") : t.ausencia ? h("span", { class: "chip" }, "ausencia")
+        : t.boost ? h("span", { class: "chip aviso" }, "boost") : h("span", { class: "chip bien" }, `pedida ${grados(t.pedida)}`)));
+  }
+  return tarjeta("Casa", "Último estado leído (cada 30 minutos).", filas,
+    h("div", { class: "dos" }, ap.aires.length ? h("button", { class: "secundario", type: "button", onclick: () => ir("aire") }, "Aires") : null,
+      t ? h("button", { class: "secundario", type: "button", onclick: () => ir("termo") }, "Termo") : null));
+}
+
 // --- Añadir ---------------------------------------------------------------------------------------
 
 const FORMULARIOS = [
@@ -266,6 +294,8 @@ const FORMULARIOS = [
   ["contacto", "Contacto", "He hablado con…"],
   ["recordatorio", "Recordatorio", "Aviso por Telegram"],
   ["aportacion", "Aportación", "A un fondo"],
+  ["aire", "Aire acondicionado", "Encender o apagar"],
+  ["termo", "Termo", "Temperatura, boost, ausencia"],
 ];
 
 function pantallaAnadir() {
@@ -401,6 +431,68 @@ const CONSTRUIR = {
         if (!texto.value.trim() || !dia.value || !horaC.value) return falta("Falta el día, la hora o el texto");
         return ["recordatorio", { momento: `${dia.value}T${horaC.value}:00`, texto: texto.value.trim() }, `Recordatorio ${dia.value} ${horaC.value}`];
       })];
+  },
+  aire() {
+    const aires = estado.foto?.aparatos?.aires || [];
+    if (!aires.length) return [h("p", { class: "vacio" }, "El portátil aún no ha leído los aires.")];
+    const d = { accion: "encender" };
+    const equipo = h("select", {}, [...aires.map((a) => h("option", { value: a.nombre }, a.nombre)), h("option", { value: "todos" }, "Todos")]);
+    const modo = h("select", {}, ["calor", "frio", "auto", "seco", "ventilador"].map((m) => h("option", { value: m }, m)));
+    const temp = h("input", { type: "number", inputmode: "decimal", min: 16, max: 30, step: 0.5, valor: "21" });
+    const dia = h("input", { type: "date", min: hoyISO() });
+    const horaC = h("input", { type: "time" });
+    const ajustar = () => { const a = aires.find((x) => x.nombre === equipo.value); if (a?.estado) { modo.value = a.estado.modo; temp.value = a.estado.temperatura; } };
+    equipo.addEventListener("change", ajustar); ajustar();
+    const extra = h("div", {}, ...campo("Modo", modo), ...campo("Temperatura (°C)", temp));
+    return [...campo("Aire", equipo),
+      segmentos([["encender", "Encender"], ["apagar", "Apagar"]], d.accion, (v) => { d.accion = v; extra.hidden = v === "apagar"; }),
+      extra,
+      h("div", { class: "dos" }, h("div", {}, ...campo("Día (vacío: ahora)", dia)), h("div", {}, ...campo("Hora", horaC))),
+      h("p", { class: "sub" }, "El portátil lo hace en un par de minutos (o a la hora que pongas) y el resultado te llega por Telegram."),
+      enviar("Enviar orden", () => {
+        const datos = { equipo: equipo.value, accion: d.accion };
+        if (d.accion === "encender") {
+          const g = Number(String(temp.value).replace(",", "."));
+          if (!(g >= 16 && g <= 30) || (g * 2) % 1) return falta("Temperatura de 16 a 30, en pasos de 0,5");
+          Object.assign(datos, { modo: modo.value, temperatura: g });
+        }
+        if (dia.value || horaC.value) {
+          if (!dia.value || !horaC.value) return falta("Pon el día y la hora, o deja los dos vacíos");
+          datos.momento = `${dia.value}T${horaC.value}:00`;
+        }
+        const nombre = equipo.value === "todos" ? "todos los aires" : equipo.value;
+        return ["aire", datos, `${d.accion === "encender" ? `Encender ${nombre} en ${datos.modo} a ${datos.temperatura} °C` : `Apagar ${nombre}`}${datos.momento ? ` el ${datos.momento.slice(0, 16).replace("T", " a las ")}` : ""}`];
+      })];
+  },
+  termo() {
+    const t = estado.foto?.aparatos?.termo;
+    if (!t) return [h("p", { class: "vacio" }, "El portátil aún no ha leído el termo.")];
+    const temp = h("input", { type: "number", inputmode: "numeric", min: t.minima || 50, max: t.maxima || 70, step: 1, valor: String(t.pedida || 60) });
+    const hasta = h("input", { type: "date", min: hoyISO() });
+    const boton = (texto, datos, resumen, clase = "secundario") => h("button", { class: clase, type: "button", onclick: async (e) => {
+      const r = typeof datos === "function" ? datos() : ["termo", datos, resumen];
+      if (!r) return;
+      e.target.disabled = true;
+      await nuevaEntrada(...r);
+      estado.formulario = null;
+      pintar();
+    } }, texto);
+    return [
+      !t.conectado ? h("div", { class: "aviso-caja" }, `El termo no está conectado a la nube desde el ${t.ultimo_dato ? fechaLarga(t.ultimo_dato.slice(0, 10)) : "?"}: las órdenes se rechazarán hasta que vuelva a tener wifi (app Cozytouch).`) : null,
+      h("p", { class: "sub" }, `Agua a ${grados(t.temperatura)}, pedida ${grados(t.pedida)} · modo ${t.modo}${t.boost ? " · boost" : ""}${t.ausencia ? " · en ausencia" : ""}`),
+      ...campo(`Temperatura del agua (${t.minima || 50}–${t.maxima || 70} °C)`, temp),
+      boton("Poner temperatura", () => {
+        const g = Number(temp.value);
+        if (!(g >= (t.minima || 50) && g <= (t.maxima || 70))) return falta("Temperatura fuera del rango del termo");
+        return ["termo", { orden: "temperatura", temperatura: g }, `Termo a ${g} °C`];
+      }, null, "primario"),
+      h("div", { class: "dos" },
+        boton(t.boost ? "Quitar boost" : "Boost", { orden: "boost", boost: !t.boost }, t.boost ? "Termo: quitar boost" : "Termo: boost"),
+        boton(t.modo === "eco" ? "Modo manual" : "Modo eco", { orden: "modo", modo: t.modo === "eco" ? "manual" : "eco" }, `Termo: modo ${t.modo === "eco" ? "manual" : "eco"}`)),
+      ...campo("Ausencia hasta (vuelve a calentar ese día)", hasta),
+      h("div", { class: "dos" },
+        boton("Poner ausencia", () => hasta.value ? ["termo", { orden: "ausencia", hasta: `${hasta.value}T00:00:00` }, `Termo: ausencia hasta el ${hasta.value}`] : falta("Elige el día de vuelta")),
+        t.ausencia ? boton("Quitar ausencia", { orden: "quitar_ausencia" }, "Termo: quitar ausencia") : null)];
   },
   aportacion() {
     if (!lista("fondos").length) return [h("p", { class: "vacio" }, "No hay fondos en la cartera.")];

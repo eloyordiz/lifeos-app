@@ -275,3 +275,18 @@ pre.mensaje { white-space: pre-wrap; font: inherit; font-size: 14px; background:
 .controles { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; margin: 6px 0 10px; font-size: .92em; }
 .controles label { display: inline-flex; align-items: center; gap: 6px; }
 .campo-num { width: 90px; padding: 5px 8px; border: 1px solid var(--eje); border-radius: 7px; background: var(--superficie); color: var(--tinta); font: inherit; text-align: right; }
+
+/* Aparatos de casa (Hogar) */
+.aparatos { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.aparato { border: 1px solid var(--linea); border-radius: 12px; padding: 12px 14px; background: var(--superficie-2); display: flex; flex-direction: column; gap: 8px; }
+.aparato header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aparato header b { margin-right: auto; }
+.aparato .cifras { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.aparato .error { margin: 0; font-size: .9em; }
+.acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acciones input, .acciones select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid var(--linea); background: var(--superficie); color: var(--tinta); }
+.acciones input[type="number"] { width: 4.5em; }
+.boton-orden { padding: 6px 12px; border-radius: 8px; border: 0; background: var(--s1); color: #fff; font-weight: 600; cursor: pointer; }
+.boton-orden.secundario { background: var(--superficie); color: var(--tinta); border: 1px solid var(--linea); }
+.boton-orden:disabled { opacity: .55; cursor: progress; }
+.orden-estado { flex-basis: 100%; }

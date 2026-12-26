@@ -274,7 +274,7 @@ const MODULOS = [
   { id: "finanzas", nombre: "Finanzas", desc: "Cuentas, gastos y ahorro", color: "var(--s7)" },
   { id: "inversion", nombre: "Inversión", desc: "Cartera, rentabilidad y reparto", color: "var(--s1)" },
   { id: "documentos", nombre: "Documentos", desc: "Vencimientos y garantías", color: "var(--s4)" },
-  { id: "hogar", nombre: "Hogar", desc: "Mantenimiento periódico", color: "var(--s6)" },
+  { id: "hogar", nombre: "Hogar", desc: "Aparatos y mantenimiento", color: "var(--s6)" },
   { id: "social", nombre: "Vida social y ocio", desc: "Personas, cumpleaños y descanso", color: "var(--s5)" },
   { id: "notas", nombre: "Notas", desc: "Segundo cerebro", color: "var(--s3)" },
   { id: "revision", nombre: "Revisión semanal", desc: "Resumen, propuestas y decisiones", color: "var(--s5)" },
@@ -637,11 +637,121 @@ function render_social(d) {
         { t: "Cómo", f: c => c.tipo }, { t: "Nota", f: c => c.nota || "" }], d.contactos, { vacio: "Nada registrado" })))];
 }
 
+// --- aparatos de casa (aires y termo) ---------------------------------------------------
+
+const COLOR_AIRE = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)"];
+const grados = (v) => v === null || v === undefined ? "—" : `${num(v, 1)} °C`;
+const horaLectura = (iso) => iso ? `${diaCorto(iso.slice(0, 10))} ${iso.slice(11, 16)}` : "—";
+
+// Las órdenes solo se pueden dar desde el panel web (otros ordenadores): van cifradas al buzón, como desde la app.
+function botonOrden(texto, tipo, datos, clase = "") {
+  const b = h("button", { type: "button", class: `boton-orden ${clase}`, onclick: async () => {
+    b.disabled = true;
+    const estado = b.parentElement.querySelector(".orden-estado") || b.parentElement.appendChild(h("span", { class: "orden-estado sub" }));
+    try {
+      await window.LIFEOS_ORDEN(tipo, typeof datos === "function" ? datos() : datos);
+      estado.textContent = "Enviado: el portátil lo aplica en un par de minutos y el resultado llega por Telegram.";
+    } catch (e) { estado.textContent = String(e.message || e); }
+    b.disabled = false;
+  } }, texto);
+  return b;
+}
+
+function accionesAire(a) {
+  if (!window.LIFEOS_ORDEN) return null;
+  const modo = h("select", { "aria-label": `Modo de ${a.nombre}` },
+    ["calor", "frio", "auto", "seco", "ventilador"].map(m => h("option", { value: m, selected: a.estado && a.estado.modo === m ? "" : null }, m)));
+  const temp = h("input", { type: "number", min: 16, max: 30, step: 0.5, value: (a.estado && a.estado.temperatura) || 21, "aria-label": `Temperatura de ${a.nombre}` });
+  const cuando = h("input", { type: "datetime-local", "aria-label": `Cuándo (vacío: ahora)` });
+  const datos = (accion) => () => ({ equipo: a.nombre, accion, ...(accion === "encender" ? { modo: modo.value, temperatura: Number(temp.value) } : {}),
+    ...(cuando.value ? { momento: cuando.value } : {}) });
+  return h("div", { class: "acciones" }, modo, temp, h("span", { class: "sub" }, "°C"), cuando,
+    botonOrden("Encender", "aire", datos("encender")), botonOrden("Apagar", "aire", datos("apagar"), "secundario"));
+}
+
+function accionesTermo(t) {
+  if (!window.LIFEOS_ORDEN) return null;
+  const e = t.estado;
+  const temp = h("input", { type: "number", min: e.minima || 50, max: e.maxima || 70, step: 1, value: e.pedida || 60, "aria-label": "Temperatura del agua" });
+  const hasta = h("input", { type: "date", "aria-label": "Ausencia hasta" });
+  return [
+    h("div", { class: "acciones" }, temp, h("span", { class: "sub" }, "°C"), botonOrden("Poner temperatura", "termo", () => ({ orden: "temperatura", temperatura: Number(temp.value) })),
+      botonOrden(e.boost ? "Quitar boost" : "Boost", "termo", { orden: "boost", boost: !e.boost }, "secundario"),
+      botonOrden(e.modo === "eco" ? "Modo manual" : "Modo eco", "termo", { orden: "modo", modo: e.modo === "eco" ? "manual" : "eco" }, "secundario")),
+    h("div", { class: "acciones" }, h("span", { class: "sub" }, "Ausencia hasta"), hasta,
+      botonOrden("Poner ausencia", "termo", () => ({ orden: "ausencia", hasta: `${hasta.value}T00:00` })),
+      e.ausencia ? botonOrden("Quitar ausencia", "termo", { orden: "quitar_ausencia" }, "secundario") : null)];
+}
+
+function fichaAire(a, i) {
+  const e = a.estado;
+  const estado = !e ? chip("sin datos") : e.encendido ? chip(`encendido · ${e.modo} ${grados(e.temperatura)}`, "bien") : chip("apagado");
+  return h("article", { class: "aparato" },
+    h("header", {}, h("i", { class: "punto", style: `background:${COLOR_AIRE[i % COLOR_AIRE.length]}` }), h("b", {}, a.nombre), estado),
+    h("div", { class: "cifras" }, cifra(e ? num(e.interior, 1) : "—", "°C", "Dentro"), cifra(e ? num(e.exterior, 1) : "—", "°C", "Fuera"),
+      cifra(num(a.horas[hoyISO()] || 0, 1), "h", "Encendido hoy")),
+    h("p", { class: "sub" }, e ? `Ventilador ${e.ventilador === "maximo" ? "máximo" : e.ventilador} · leído ${horaLectura(a.leido)}` : "Aún sin lectura"),
+    accionesAire(a));
+}
+
+function fichaTermo(t) {
+  const e = t.estado;
+  const estado = !e.conectado ? chip("sin conexión", "critico") : e.ausencia ? chip("ausencia", "info") : e.boost ? chip("boost", "aviso")
+    : chip(e.calentando ? "calentando" : `modo ${e.modo}`, e.calentando ? "aviso" : "bien");
+  return h("article", { class: "aparato" },
+    h("header", {}, h("i", { class: "punto", style: "background:var(--s5)" }), h("b", {}, `Termo (${t.nombre})`), estado),
+    !e.conectado ? h("p", { class: "error" }, `Sin conexión con la nube desde el ${e.ultimo_dato ? horaLectura(e.ultimo_dato) : "?"}: los datos son de entonces. Hay que volver a conectarlo al wifi desde la app Cozytouch.`) : null,
+    h("div", { class: "cifras" }, cifra(num(e.temperatura, 0), "°C", "Agua", `pedida ${grados(e.pedida)}`),
+      cifra(num(e.litros, 0), "L", "Agua caliente", e.duchas !== null && e.duchas !== undefined ? `unas ${e.duchas} duchas` : null),
+      cifra(num(e.consumo_kwh, 1), "kWh", "Consumo acumulado")),
+    h("p", { class: "sub" }, `Leído ${horaLectura(t.leido)}`),
+    e.conectado ? accionesTermo(t) : null);
+}
+
+function tarjetasAparatos(ap) {
+  if (!ap || ap.error) return [tarjeta("c12", "Aparatos", null, vacio("No se han podido leer los aparatos", ap && ap.error))];
+  if (!ap.aires.length && !ap.termo) return [tarjeta("c12", "Aparatos", "Aires y termo por sus nubes.", vacio("Aún sin lecturas", "Se guardan cada 30 minutos con `lifeos aparatos muestrear`."))];
+  const hasta = ap.hasta;
+  // Desde la primera lectura (como poco, la última semana), sin pasar de los días que da el servidor.
+  const primeras = [...ap.aires.flatMap(a => Object.keys(a.interior)), ...(ap.termo ? Object.keys(ap.termo.temperatura) : [])].sort();
+  const semana = sumarDias(hasta, -6);
+  const desde = primeras.length && primeras[0] > semana ? semana : (primeras[0] && primeras[0] > ap.desde ? primeras[0] : (primeras.length ? ap.desde : semana));
+  const serie = (obj) => Object.entries(obj || {}).map(([x, y]) => ({ x, y }));
+  const interiores = ap.aires.map((a, i) => ({ nombre: a.nombre, color: COLOR_AIRE[i % COLOR_AIRE.length], datos: serie(a.interior) }));
+  const temps = [...interiores, { nombre: "Fuera", color: "var(--tinta-3)", datos: serie(ap.exterior) }];
+  const valores = temps.flatMap(x => x.datos.map(p => p.y));
+  const yMin = valores.length ? Math.floor(Math.min(...valores) / 5) * 5 : 0, yMax = valores.length ? Math.ceil((Math.max(...valores) + 0.1) / 5) * 5 : 30;
+  const pasos = []; for (let v = yMin; v <= yMax; v += 5) pasos.push(v);
+  const dias = []; for (let d = desde; d <= hasta; d = sumarDias(d, 1)) dias.push(d);
+  const claves = ap.aires.map((a, i) => ({ k: a.id, nombre: a.nombre, color: COLOR_AIRE[i % COLOR_AIRE.length] }));
+  const horas = dias.map(x => ({ x, valores: Object.fromEntries(ap.aires.map(a => [a.id, a.horas[x] || 0])) }));
+  const t = ap.termo;
+  const nota = window.LIFEOS_ORDEN ? "Las órdenes van cifradas al portátil, que las aplica en un par de minutos; el resultado llega por Telegram."
+    : "Para encender, apagar o cambiar algo: desde el panel web (otros ordenadores), por Telegram o con `lifeos aire …` / `lifeos termo …`.";
+  return [
+    tarjeta("c12", "Aparatos", nota, h("div", { class: "aparatos" }, ap.aires.map(fichaAire), t ? fichaTermo(t) : null)),
+    tarjeta("c8", "Temperatura dentro de cada habitación", "Media diaria de lo que mide cada aire, y la de fuera.",
+      valores.length ? [leyenda(temps), lineas({ series: temps, desde, hasta, yMin, yMax, pasos, fmt: v => `${num(v, 0)}°`, continua: true })] : vacio("Aún sin lecturas")),
+    tarjeta("c4", "Horas encendido", "Por día y aire, según las lecturas de cada 30 min.",
+      ap.aires.some(a => Object.keys(a.horas).length) ? [leyenda(claves), barras({ grupos: horas, claves, fmt: v => `${num(v, 1)} h`, etiqueta: g => diaCorto(g.x) })] : vacio("Ninguno encendido estos días")),
+    t ? tarjeta("c8", "Consumo del termo", "kWh por día, del contador del propio termo (solo con conexión).",
+      Object.keys(t.consumo).length ? barras({ grupos: dias.map(x => ({ x, valores: { k: t.consumo[x] || 0 } })), claves: [{ k: "k", nombre: "kWh", color: "var(--s5)" }], fmt: v => `${num(v, 1)} kWh`, etiqueta: g => diaCorto(g.x) })
+        : vacio(t.estado.conectado ? "Aún sin dos lecturas en un mismo día" : "Sin datos: el termo no está conectado")) : null,
+    t ? tarjeta("c4", "Calentando", "Horas al día que el termo estuvo calentando.",
+      Object.keys(t.horas).length ? barras({ grupos: dias.map(x => ({ x, valores: { k: t.horas[x] || 0 } })), claves: [{ k: "k", nombre: "Horas", color: "var(--s5)" }], fmt: v => `${num(v, 1)} h`, etiqueta: g => diaCorto(g.x) })
+        : vacio(t.estado.conectado ? "Nada estos días" : "Sin datos: el termo no está conectado")) : null,
+    ap.programas.length ? tarjeta("c12", "Órdenes programadas de los aires", "Las hace LifeOS a su hora y avisa del resultado por Telegram.",
+      tabla([{ t: "Cuándo", f: p => horaLectura(p.momento) }, { t: "Aire", f: p => p.equipo },
+        { t: "Orden", f: p => p.accion === "apagar" ? "apagar" : ["encender", p.modo, p.temperatura ? grados(p.temperatura) : null].filter(Boolean).join(" ") },
+        { t: "", f: p => chip(p.estado, p.estado === "hecho" ? "bien" : p.estado === "pendiente" ? "info" : "critico") }], ap.programas)) : null,
+  ];
+}
+
 function render_hogar(d) {
   const activas = d.tareas.filter(t => t.estado === "activa");
   const cuando = (t) => t.atrasada ? chip(`atrasada ${-t.dias} d`, "critico") : t.dias === 0 ? chip("hoy", "aviso") : t.dias <= 7 ? chip(`en ${t.dias} d`, "aviso") : chip(`en ${t.dias} d`, "bien");
-  return [cabecera("Hogar", "Mantenimiento periódico (RF-42): aviso por Telegram el día que toca; al hacerlo, la siguiente se cuenta desde ese día."),
-    h("div", { class: "rejilla" },
+  return [cabecera("Hogar", "Aparatos de casa por sus nubes y mantenimiento periódico (RF-42).", window.LIFEOS_ORDEN ? h("span", {}) : null),
+    h("div", { class: "rejilla" }, ...tarjetasAparatos(d.aparatos),
       tarjeta("c12", null, null, h("div", { class: "cifras" },
         cifra(`${activas.filter(t => t.atrasada).length}`, "", "Atrasadas"),
         cifra(`${activas.filter(t => !t.atrasada && t.dias <= 7).length}`, "", "Esta semana"),

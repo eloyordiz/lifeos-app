@@ -108,6 +108,21 @@ window.LIFEOS_REPASO = {
   },
 };
 
+// --- órdenes a los aparatos de casa (aires y termo): entradas cifradas en el buzón, como desde la app ----------
+const RESUMEN_ORDEN = {
+  aire: (d) => `${d.accion === "encender" ? "Encender" : "Apagar"} ${d.equipo}${d.modo ? ` en ${d.modo}` : ""}${d.temperatura ? ` a ${d.temperatura} °C` : ""}${d.momento ? ` el ${d.momento.replace("T", " a las ")}` : ""}`,
+  termo: (d) => `Termo: ${d.orden.replace("_", " ")}${d.temperatura ? ` ${d.temperatura} °C` : ""}${d.hasta ? ` hasta el ${d.hasta.slice(0, 10)}` : ""}`,
+};
+
+window.LIFEOS_ORDEN = async (tipo, datos) => {
+  if (!RESUMEN_ORDEN[tipo]) throw new Error(`Orden desconocida: ${tipo}`);
+  const id = crypto.randomUUID();
+  const entrada = { id, creada: local(), tipo, datos };
+  await almacen.encolar({ id, tipo, datos, creada: entrada.creada, enviada: null, resumen: RESUMEN_ORDEN[tipo](datos),
+    sobre: await cifrar(clave, id, entrada) });
+  await enviarCola();
+};
+
 function arrancarPanel() {
   const olvidar = document.getElementById("olvidar");
   olvidar.hidden = false;
